@@ -2,7 +2,7 @@ import { Entity } from "./entity";
 
 // Retrieves all connected bikes
 export const retrieveBikeIds = (): Array<Entity> => {
-    const amount = Math.random() * 10;
+    const amount = Math.random() * 1;
 
     let entities = [];
     for (let i = 0; i < amount; i++) {

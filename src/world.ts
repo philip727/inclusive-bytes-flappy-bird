@@ -1,8 +1,11 @@
-import { GameLoop, imageAssets, init, Sprite } from "kontra";
-import { Character, Entity } from "./entity";
+import { GameLoop, imageAssets, init, keyPressed, Sprite } from "kontra";
+import { Entity } from "./entity";
 import type { BikePacket } from "./api";
-import { PIPE_WIDTH, PipeFactory } from "./pipe";
+import { PIPE_WIDTH, PipeSpawner } from "./pipe";
 import { Floor } from "./floor";
+import { Character, CHARACTER_SPRITE_SIZE } from "./character";
+import { addDebugSpeed, DEBUG_SPEED, remDebugSpeed } from "./main";
+import { spriteOverlap } from "./hitbox";
 
 export type WorldParams = {
     canvas: HTMLCanvasElement,
@@ -50,7 +53,7 @@ export class World {
     private context: CanvasRenderingContext2D;
     private spawnGrid: SpawnGrid;
     private characters: Record<number, Character>;
-    private pipeFactory: PipeFactory = new PipeFactory();
+    private pipeSpawner: PipeSpawner = new PipeSpawner();
     private floor: Floor;
 
     constructor(opts: WorldParams, spawnGridOpts: GridParams = {}) {
@@ -66,19 +69,45 @@ export class World {
         this.floor = new Floor(canvas.width, canvas.height);
     }
 
+    checkCollisions = () => {
+        const toRemove: number[] = [];
+
+        for (const [id, character] of Object.entries(this.characters)) {
+            for (const p of this.pipeSpawner.pipes) {
+                if (spriteOverlap(character.hitbox, p.hitboxTop) || spriteOverlap(character.hitbox, p.hitboxBottom)) {
+                    toRemove.push(parseInt(id));
+                    break;
+                }
+            }
+        };
+
+        for (const id of toRemove) {
+            delete this.characters[id];
+        }
+    }
+
     private update = (dt: number) => {
         this.floor.resetPositionsOfFloor();
-        this.pipeFactory.runFactoryUpdate(dt, this.canvas.width + PIPE_WIDTH, this.canvas.height);
+        this.pipeSpawner.update(dt, this.canvas.width + PIPE_WIDTH, this.canvas.height);
 
         Object.values(this.characters).forEach(character => {
-            const targetY = character.speed.percentage * this.canvas.height;
-            // lerp to new target x at x% each frame
-            character.sprite.y += (targetY - character.sprite.y) * 0.05;
-
+            character.updateCharacter(this.canvas.height, dt);
             character.sprite.update();
+            character.hitbox.update();
         });
 
         this.floor.update();
+
+        console.log(DEBUG_SPEED);
+        if (keyPressed('w')) {
+            addDebugSpeed(5)
+        }
+
+        if (keyPressed('s')) {
+            remDebugSpeed(5)
+        }
+
+        this.checkCollisions();
     }
 
     private render = () => {
@@ -87,9 +116,10 @@ export class World {
 
         Object.values(this.characters).forEach(character => {
             character.sprite.render();
+            character.hitbox.render();
         });
 
-        this.pipeFactory.pipes.forEach(pipe => {
+        this.pipeSpawner.pipes.forEach(pipe => {
             pipe.render();
         });
 
@@ -104,10 +134,10 @@ export class World {
         const sprite = Sprite({
             x,
             y,
-            width: 17,
-            height: 12,
-            scaleY: 3,
-            scaleX: 3,
+            width: CHARACTER_SPRITE_SIZE.w,
+            height: CHARACTER_SPRITE_SIZE.h,
+            scaleY: CHARACTER_SPRITE_SIZE.scale,
+            scaleX: CHARACTER_SPRITE_SIZE.scale,
             dx: 0,
             dy: 0,
             image: imageAssets["assets/player_default.png"]
@@ -120,6 +150,7 @@ export class World {
     push_packet = ({ id, speed }: BikePacket) => {
         const character = this.characters[id];
         if (!character) return;
+
         character.speed.currentSpeed = speed;
     }
 

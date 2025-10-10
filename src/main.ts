@@ -1,8 +1,21 @@
-import kontra, { imageAssets } from 'kontra';
+import kontra, { imageAssets, initKeys } from 'kontra';
 //import { Entity } from './entity';
 import './style.css'
 import { World } from './world';
 import { retrieveBikeIds } from './api';
+
+export const DEBUG = true;
+export let DEBUG_SPEED = 50;
+
+export const addDebugSpeed = (val: number) => {
+    DEBUG_SPEED += val
+}
+
+export const remDebugSpeed = (val: number) => {
+    DEBUG_SPEED -= val
+}
+
+initKeys();
 
 await kontra.load(
     "assets/pipe.png",
@@ -27,7 +40,7 @@ entities.forEach(entity => {
 
 setInterval(() => {
     entities.forEach(entity => {
-        world.push_packet({ id: entity.id, speed: Math.random() * 100 })
+        world.push_packet({ id: entity.id, speed: DEBUG_SPEED })
     })
 
 }, 100)
